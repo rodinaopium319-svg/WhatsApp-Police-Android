@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true">
+
+    <!-- user-chosen background image -->
+    <ImageView
+        android:id="@+id/bgView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop" />
+
+    <!-- dark tint over the background -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/tint" />
+
+    <ViewFlipper
+        android:id="@+id/flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <!-- page 0: pairing -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:id="@+id/pairPage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal"
+                android:padding="32dp"
+                android:background="@color/glassPanel">
+
+                <TextView
+                    android:id="@+id/pairTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="WhatsApp Police"
+                    android:textColor="@color/textBright"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="8dp"
+                    android:layout_marginTop="48dp" />
+
+                <TextView
+                    android:id="@+id/pairHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/textDim"
+                    android:textSize="14sp"
+                    android:gravity="center"
+                    android:layout_marginBottom="24dp" />
+
+                <EditText
+                    android:id="@+id/pairInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/glassInput"
+                    android:textColor="@color/textBright"
+                    android:textColorHint="@color/textDim"
+                    android:hint="Phone number, e.g. 2010xxxxxxxx"
+                    android:inputType="phone"
+                    android:padding="14dp"
+                    android:textSize="15sp"
+                    android:singleLine="true" />
+
+                <Button
+                    android:id="@+id/pairGo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/btn_glass"
+                    android:text="Get pairing code"
+                    android:textColor="@color/textBright" />
+
+                <TextView
+                    android:id="@+id/codeText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="28dp"
+                    android:textColor="@color/accent"
+                    android:textSize="34sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.1"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/stepsText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:textColor="@color/textMain"
+                    android:textSize="14sp"
+                    android:lineSpacingMultiplier="1.4"
+                    android:visibility="gone"
+                    android:text="On your phone: WhatsApp > Settings > Linked devices > Link a device > Link with phone number instead, then enter this code." />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- page 1: chat list -->
+        <LinearLayout
+            android:id="@+id/listPage"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:background="@color/glassPanel">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:background="@color/glassHeader"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/profileBtn"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="WhatsApp Police"
+                    android:textColor="@color/textBright"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:padding="14dp" />
+
+                <TextView
+                    android:id="@+id/logoutBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Log out"
+                    android:textColor="@color/textMain"
+                    android:textSize="13sp"
+                    android:padding="14dp" />
+
+                <TextView
+                    android:id="@+id/bgBtnList"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Background"
+                    android:textColor="@color/textMain"
+                    android:textSize="13sp"
+                    android:padding="14dp" />
+            </LinearLayout>
+
+            <ListView
+                android:id="@+id/chatList"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@color/divider"
+                android:dividerHeight="0.5dp"
+                android:background="@android:color/transparent"
+                android:cacheColorHint="@android:color/transparent" />
+        </LinearLayout>
+
+        <!-- page 2: chat view -->
+        <LinearLayout
+            android:id="@+id/chatPage"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:background="@color/glassHeader"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/backBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="<"
+                    android:textColor="@color/textBright"
+                    android:textSize="28sp"
+                    android:paddingLeft="14dp"
+                    android:paddingRight="14dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp" />
+
+                <TextView
+                    android:id="@+id/chatTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text=""
+                    android:textColor="@color/textBright"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:ellipsize="end"
+                    android:padding="12dp" />
+
+                <TextView
+                    android:id="@+id/bgBtnChat"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Background"
+                    android:textColor="@color/textMain"
+                    android:textSize="13sp"
+                    android:padding="14dp" />
+            </LinearLayout>
+
+            <ListView
+                android:id="@+id/msgList"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:transcriptMode="alwaysScroll"
+                android:stackFromBottom="true"
+                android:divider="@android:color/transparent"
+                android:dividerHeight="6dp"
+                android:padding="10dp"
+                android:background="@android:color/transparent"
+                android:cacheColorHint="@android:color/transparent" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:background="@color/glassInput"
+                android:gravity="center_vertical">
+
+                <EditText
+                    android:id="@+id/msgInput"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="Write a message..."
+                    android:textColorHint="@color/textDim"
+                    android:textColor="@color/textBright"
+                    android:background="@android:color/transparent"
+                    android:padding="14dp"
+                    android:textSize="15sp"
+                    android:imeOptions="actionSend"
+                    android:inputType="textCapSentences" />
+
+                <TextView
+                    android:id="@+id/sendBtn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Send"
+                    android:textColor="@color/accent"
+                    android:textStyle="bold"
+                    android:textSize="15sp"
+                    android:padding="14dp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ViewFlipper>
+</FrameLayout>
