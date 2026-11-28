@@ -55,6 +55,12 @@ jobs:
           unzip -o -q app/libs/wabridge.aar -d app/wa
           find app/wa -maxdepth 2 | head -20
 
+      - name: Stable debug keystore (updates install over the previous build)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
 

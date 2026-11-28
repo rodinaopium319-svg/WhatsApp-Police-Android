@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     companion object {
         var bridge: wabridge.Bridge? = null
         var starting = false
+        var eventSink: ((String) -> Unit)? = null
     }
 
     private lateinit var prefs: SharedPreferences
@@ -76,12 +77,6 @@ class MainActivity : Activity() {
         val quotedText: String = "", val quotedSender: String = ""
     )
 
-    private val bridgeHandler = object : wabridge.EventHandler {
-        override fun onEvent(json: String) {
-            runOnUiThread { onBridgeEvent(json) }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("whatsapp-police", MODE_PRIVATE)
@@ -102,6 +97,11 @@ class MainActivity : Activity() {
 
         applyFont(findViewById(android.R.id.content))
         applyBackground(prefs.getString("bg", null))
+        eventSink = { json -> runOnUiThread { onBridgeEvent(json) } }
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
 
         chatAdapter = object : BaseAdapter() {
             override fun getCount() = chats.size
@@ -194,21 +194,13 @@ class MainActivity : Activity() {
             else showPairPage("Enter your phone number with country code, then tap Get pairing code")
             return
         }
-        if (starting) return
-        starting = true
         showPairPage("Starting...")
-        Thread {
-            try {
-                val dir = File(filesDir, "wa").absolutePath
-                val b = wabridge.Wabridge.newBridge(dir, bridgeHandler)
-                bridge = b
-                b.start()
-            } catch (e: Exception) {
-                runOnUiThread { showPairPage("Start failed: ${e.message}") }
-            } finally {
-                starting = false
-            }
-        }.start()
+        startKeepAlive()
+    }
+
+    private fun startKeepAlive() {
+        val i = Intent(this, KeepAliveService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
     }
 
     private fun onBridgeEvent(json: String) {
@@ -235,6 +227,7 @@ class MainActivity : Activity() {
                     profileBtn.text = "WhatsApp Police"
                     try { bridge?.stop() } catch (_: Exception) {}
                     bridge = null
+                    try { stopService(Intent(this, KeepAliveService::class.java)) } catch (_: Exception) {}
                     showPairPage("Logged out. Close and reopen the app to link again.")
                 }
             }
@@ -447,9 +440,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) {
-            try { bridge?.stop() } catch (_: Exception) {}
-            bridge = null
-        }
+        // the keep-alive service owns the connection now, so leave it running
+        eventSink = null
     }
 }
