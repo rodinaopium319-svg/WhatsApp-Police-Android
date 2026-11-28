@@ -57,6 +57,14 @@ class MainActivity : Activity() {
     private var currentChat = ""
     private var currentIsGroup = false
 
+    // reply / pin reply
+    private lateinit var replyBar: LinearLayout
+    private lateinit var replyPreview: TextView
+    private var replyId = ""
+    private var replySender = ""
+    private var replyText = ""
+    private var replyPinned = false
+
     data class ChatItem(
         val jid: String, val name: String, val isGroup: Boolean,
         val lastText: String, val lastTs: Long, val unread: Int
@@ -64,7 +72,8 @@ class MainActivity : Activity() {
 
     data class MsgItem(
         val id: String, val sender: String, val senderName: String,
-        val text: String, val ts: Long, val fromMe: Boolean
+        val text: String, val ts: Long, val fromMe: Boolean,
+        val quotedText: String = "", val quotedSender: String = ""
     )
 
     private val bridgeHandler = object : wabridge.EventHandler {
@@ -87,6 +96,9 @@ class MainActivity : Activity() {
         stepsText = findViewById(R.id.stepsText)
         profileBtn = findViewById(R.id.profileBtn)
         chatTitle = findViewById(R.id.chatTitle)
+        replyBar = findViewById(R.id.replyBar)
+        replyPreview = findViewById(R.id.replyPreview)
+        findViewById<TextView>(R.id.replyClose).setOnClickListener { clearReply() }
 
         applyFont(findViewById(android.R.id.content))
         applyBackground(prefs.getString("bg", null))
@@ -117,7 +129,13 @@ class MainActivity : Activity() {
                 val m = messages[i]
                 val bubble = row.findViewById<LinearLayout>(R.id.bubble)
                 row.findViewById<TextView>(R.id.msgText).text = m.text
-                row.findViewById<TextView>(R.id.quoteText).visibility = View.GONE
+                val quoteTv = row.findViewById<TextView>(R.id.quoteText)
+                if (m.quotedText.isNotEmpty()) {
+                    quoteTv.text = "\u21A9 " + m.quotedText
+                    quoteTv.visibility = View.VISIBLE
+                } else {
+                    quoteTv.visibility = View.GONE
+                }
                 val nameTv = row.findViewById<TextView>(R.id.senderName)
                 val label = if (!m.fromMe && currentIsGroup)
                     m.senderName.ifEmpty { "+" + m.sender.substringBefore("@").substringBefore(":") }
@@ -140,6 +158,9 @@ class MainActivity : Activity() {
             }
         }
         findViewById<ListView>(R.id.msgList).adapter = msgAdapter
+        findViewById<ListView>(R.id.msgList).setOnItemLongClickListener { _, _, i, _ ->
+            showMessageMenu(messages[i]); true
+        }
 
         findViewById<TextView>(R.id.backBtn).setOnClickListener { showListPage() }
         findViewById<TextView>(R.id.bgBtnList).setOnClickListener { pickBackground() }
@@ -272,6 +293,7 @@ class MainActivity : Activity() {
     private fun showListPage() {
         flipper.displayedChild = 1
         currentChat = ""
+        clearReply()
         loadChats()
     }
 
@@ -296,6 +318,7 @@ class MainActivity : Activity() {
     private fun openChat(c: ChatItem) {
         currentChat = c.jid
         currentIsGroup = c.isGroup
+        clearReply()
         chatTitle.text = c.name
         flipper.displayedChild = 2
         loadMessages(c.jid)
@@ -309,7 +332,8 @@ class MainActivity : Activity() {
             val m = arr.getJSONObject(i)
             list.add(MsgItem(
                 m.optString("id"), m.optString("sender"), m.optString("senderName"),
-                m.optString("text"), m.optLong("ts"), m.optBoolean("fromMe")
+                m.optString("text"), m.optLong("ts"), m.optBoolean("fromMe"),
+                m.optString("quotedText"), m.optString("quotedSender")
             ))
         }
         messages.clear()
@@ -323,15 +347,50 @@ class MainActivity : Activity() {
         if (v.isEmpty() || currentChat.isEmpty()) return
         val b = bridge ?: return
         input.setText("")
+        val qId = replyId
+        val qSender = replySender
+        val qText = replyText
         Thread {
             try {
-                b.sendMessage(currentChat, v)
+                if (qId.isNotEmpty()) b.sendReply(currentChat, v, qId, qSender, qText)
+                else b.sendMessage(currentChat, v)
             } catch (e: Exception) {
                 runOnUiThread {
                     Toast.makeText(this, "Send failed: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
+        if (!replyPinned) clearReply()
+    }
+
+    // ---------- reply / pin reply ----------
+
+    private fun showMessageMenu(m: MsgItem) {
+        val items = arrayOf("Reply", if (replyPinned && replyId == m.id) "Unpin reply" else "Pin reply")
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog)
+            .setItems(items) { _, which ->
+                if (which == 0) setReply(m, false) else setReply(m, true)
+            }
+            .show()
+    }
+
+    private fun setReply(m: MsgItem, pin: Boolean) {
+        replyId = m.id
+        replySender = m.sender
+        replyText = m.text
+        replyPinned = pin
+        val who = if (m.fromMe) "you" else m.senderName.ifEmpty { "+" + m.sender.substringBefore("@").substringBefore(":") }
+        replyPreview.text = (if (pin) "Pinned reply to " else "Replying to ") + who + ": " + m.text
+        replyBar.visibility = View.VISIBLE
+        findViewById<EditText>(R.id.msgInput).requestFocus()
+    }
+
+    private fun clearReply() {
+        replyId = ""
+        replySender = ""
+        replyText = ""
+        replyPinned = false
+        replyBar.visibility = View.GONE
     }
 
     // ---------- logout ----------

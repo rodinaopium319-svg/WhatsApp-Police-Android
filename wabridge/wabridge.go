@@ -46,6 +46,8 @@ type msgEntry struct {
 	Sender     string `json:"sender"`
 	SenderName string `json:"senderName"`
 	Text       string `json:"text"`
+	QuotedText   string `json:"quotedText"`
+	QuotedSender string `json:"quotedSender"`
 	Ts         int64  `json:"ts"`
 	FromMe     bool   `json:"fromMe"`
 }
@@ -167,8 +169,23 @@ func (b *Bridge) RequestPairingCode(phone string) (string, error) {
 	return code, nil
 }
 
+// quote is the message being replied to.
+type quote struct{ ID, Sender, Text string }
+
 // SendMessage sends a text message and returns its ID.
 func (b *Bridge) SendMessage(chatJID, text string) (string, error) {
+	return b.send(chatJID, text, nil)
+}
+
+// SendReply sends a text message quoting an earlier message.
+func (b *Bridge) SendReply(chatJID, text, quotedID, quotedSender, quotedText string) (string, error) {
+	if quotedID == "" {
+		return b.send(chatJID, text, nil)
+	}
+	return b.send(chatJID, text, &quote{ID: quotedID, Sender: quotedSender, Text: quotedText})
+}
+
+func (b *Bridge) send(chatJID, text string, q *quote) (string, error) {
 	b.mu.Lock()
 	c := b.client
 	b.mu.Unlock()
@@ -179,24 +196,73 @@ func (b *Bridge) SendMessage(chatJID, text string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	var msg *waE2E.Message
+	if q == nil {
+		msg = &waE2E.Message{Conversation: proto.String(text)}
+	} else {
+		ci := &waE2E.ContextInfo{StanzaID: proto.String(q.ID)}
+		if q.Sender != "" {
+			ci.Participant = proto.String(q.Sender)
+		}
+		if q.Text != "" {
+			ci.QuotedMessage = &waE2E.Message{Conversation: proto.String(q.Text)}
+		}
+		msg = &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{Text: proto.String(text), ContextInfo: ci}}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	resp, err := c.SendMessage(ctx, jid, &waE2E.Message{Conversation: proto.String(text)})
+	resp, err := c.SendMessage(ctx, jid, msg)
 	if err != nil {
 		return "", err
 	}
-	b.addMsg(&msgEntry{
+	entry := &msgEntry{
 		ID:     resp.ID,
 		Chat:   chatJID,
 		Sender: b.me(),
 		Text:   text,
 		Ts:     time.Now().Unix(),
 		FromMe: true,
-	})
+	}
+	if q != nil {
+		entry.QuotedText = q.Text
+		entry.QuotedSender = q.Sender
+	}
+	b.addMsg(entry)
 	b.emit(map[string]any{"type": "message", "chat": chatJID})
 	b.emit(map[string]any{"type": "chats"})
 	b.scheduleSave()
 	return resp.ID, nil
+}
+
+// quoteOf pulls the quoted-message info out of an incoming message.
+func quoteOf(m *waE2E.Message) (id, sender, text string) {
+	if m == nil {
+		return
+	}
+	var ci *waE2E.ContextInfo
+	switch {
+	case m.GetExtendedTextMessage() != nil:
+		ci = m.GetExtendedTextMessage().GetContextInfo()
+	case m.GetImageMessage() != nil:
+		ci = m.GetImageMessage().GetContextInfo()
+	case m.GetVideoMessage() != nil:
+		ci = m.GetVideoMessage().GetContextInfo()
+	case m.GetAudioMessage() != nil:
+		ci = m.GetAudioMessage().GetContextInfo()
+	case m.GetDocumentMessage() != nil:
+		ci = m.GetDocumentMessage().GetContextInfo()
+	case m.GetStickerMessage() != nil:
+		ci = m.GetStickerMessage().GetContextInfo()
+	}
+	if ci == nil {
+		return "", "", ""
+	}
+	id = ci.GetStanzaID()
+	sender = ci.GetParticipant()
+	if qm := ci.GetQuotedMessage(); qm != nil {
+		text, _ = extractText(qm)
+	}
+	return id, sender, text
 }
 
 // GetChatsJSON returns the chat list, newest activity first.
@@ -355,14 +421,17 @@ func (b *Bridge) handleMessage(info *types.MessageInfo, msg *waE2E.Message) {
 	if skipChat(chatJID) {
 		return
 	}
+	_, qSender, qText := quoteOf(msg)
 	m := &msgEntry{
-		ID:         info.ID,
-		Chat:       chatJID,
-		Sender:     info.Sender.String(),
-		SenderName: info.PushName,
-		Text:       text,
-		Ts:         info.Timestamp.Unix(),
-		FromMe:     info.IsFromMe,
+		ID:           info.ID,
+		Chat:         chatJID,
+		Sender:       info.Sender.String(),
+		SenderName:   info.PushName,
+		Text:         text,
+		QuotedText:   qText,
+		QuotedSender: qSender,
+		Ts:           info.Timestamp.Unix(),
+		FromMe:       info.IsFromMe,
 	}
 	if m.ID == "" {
 		return
@@ -420,14 +489,17 @@ func (b *Bridge) handleHistorySync(data *waHistorySync.HistorySync) {
 					sender = jid
 				}
 			}
+			_, qSender, qText := quoteOf(wmi.GetMessage())
 			if b.addMsg(&msgEntry{
-				ID:         id,
-				Chat:       jid,
-				Sender:     sender,
-				SenderName: wmi.GetPushName(),
-				Text:       text,
-				Ts:         int64(wmi.GetMessageTimestamp()),
-				FromMe:     fromMe,
+				ID:           id,
+				Chat:         jid,
+				Sender:       sender,
+				SenderName:   wmi.GetPushName(),
+				Text:         text,
+				QuotedText:   qText,
+				QuotedSender: qSender,
+				Ts:           int64(wmi.GetMessageTimestamp()),
+				FromMe:       fromMe,
 			}) {
 				added++
 			}
