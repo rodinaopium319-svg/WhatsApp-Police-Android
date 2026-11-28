@@ -13,6 +13,10 @@ android {
         targetSdk 34
         versionCode 1
         versionName "1.0"
+        ndk {
+            // arm64 only: keeps the APK ~35 MB instead of ~131 MB
+            abiFilters 'arm64-v8a'
+        }
     }
 
     sourceSets {
