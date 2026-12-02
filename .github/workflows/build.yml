@@ -47,7 +47,7 @@ jobs:
       - name: Build Go bridge AAR
         run: |
           mkdir -p app/libs
-          cd wabridge && gomobile bind -v -target=android -androidapi 26 -o ../app/libs/wabridge.aar .
+          cd wabridge && gomobile bind -v -target=android/arm -androidapi 26 -o ../app/libs/wabridge.aar .
 
       - name: Unpack AAR into the app
         run: |
@@ -65,17 +65,17 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk WhatsAppPolice.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk WhatsAppPolice-32.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: WhatsAppPolice-apk
-          path: WhatsAppPolice.apk
+          name: WhatsAppPolice-apk-32bit
+          path: WhatsAppPolice-32.apk
 
       - name: Publish release
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: WhatsApp Police APK
-          files: WhatsAppPolice.apk
+          name: WhatsApp Police 32-bit APK
+          files: WhatsAppPolice-32.apk
